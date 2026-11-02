@@ -135,7 +135,11 @@ class PermohonanController extends Controller
          * Related data
          * ===============================
          */
-        $pendidikans = Pendidikan::where('id_izin', $id)->get();
+        $pendidikans = Pendidikan::where('id_izin', $id)
+            ->orderByDesc('created')
+            ->orderByDesc('id')
+            ->limit(1)
+            ->get();
         $proyeks = Proyek::where('id_izin', $id)->get();
         $pelatihans = Pelatihan::where('id_izin', $id)->get();
 

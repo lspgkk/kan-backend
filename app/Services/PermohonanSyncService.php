@@ -135,33 +135,34 @@ class PermohonanSyncService
                 );
             }
 
-            // Pendidikan
-            collect($detail['pendidikan'] ?? [])
-            ->filter(fn ($d) => is_array($d))
-            ->each(fn ($d) =>
-                Pendidikan::create([
-                    'id_izin' => $id_izin,
-                    'id_pendidikan' => $d['id'],
-                    'updated' => now(),
-                    'created' => $d['created'],
-                    'creator' => $d['creator'],
-                    'data_id' => $d['data_id'],
-                    'nama_sekolah_perguruan_tinggi' => $d['nama_sekolah_perguruan_tinggi'],
-                    'program_studi' => $d['program_studi'],
-                    'no_ijazah' => $d['no_ijazah'],
-                    'tahun_lulus' => $d['tahun_lulus'] ?? Carbon::now()->year,
-                    'jenjang' => $d['jenjang'],
-                    'alamat' => $d['alamat'],
-                    'negara' => "ID",
-                    'propinsi' => $d['propinsi'],
-                    'kabupaten' => $d['kabupaten'],
-                    'scan_ijazah_legalisir' => $d['scan_ijazah_legalisir'],
-                    'scan_surat_keterangan' => $d['scan_surat_keterangan'],
-                    'sertifikat_pemberian_kompetensi_tambahan' => $d['sertifikat_pemberian_kompetensi_tambahan'] ?? null,
-                    'sertifikat_sibima' => $d['sertifikat_sibima'] ?? null,
-                    'tanggal_lulus' => $this->formatDate($d['tanggal_lulus'] ?? null),
-                ])
-            );
+            // SIKI is source of truth: retain every row and its SIKI ID, updating
+            // existing local rows rather than creating duplicates on every sync.
+            foreach (collect($detail['pendidikan'] ?? [])->filter(fn ($d) => is_array($d)) as $d) {
+                Pendidikan::updateOrCreate(
+                    ['id_pendidikan' => (string) $d['id']],
+                    [
+                        'id_izin' => $id_izin,
+                        'updated' => now(),
+                        'created' => $d['created'] ?? null,
+                        'creator' => $d['creator'] ?? null,
+                        'data_id' => $d['data_id'] ?? null,
+                        'nama_sekolah_perguruan_tinggi' => $d['nama_sekolah_perguruan_tinggi'] ?? null,
+                        'program_studi' => $d['program_studi'] ?? null,
+                        'no_ijazah' => $d['no_ijazah'] ?? null,
+                        'tahun_lulus' => $d['tahun_lulus'] ?? null,
+                        'jenjang' => $d['jenjang'] ?? null,
+                        'alamat' => $d['alamat'] ?? null,
+                        'negara' => $d['negara'] ?? 'ID',
+                        'propinsi' => $d['propinsi'] ?? null,
+                        'kabupaten' => $d['kabupaten'] ?? null,
+                        'scan_ijazah_legalisir' => $d['scan_ijazah_legalisir'] ?? null,
+                        'scan_surat_keterangan' => $d['scan_surat_keterangan'] ?? null,
+                        'sertifikat_pemberian_kompetensi_tambahan' => $d['sertifikat_pemberian_kompetensi_tambahan'] ?? null,
+                        'sertifikat_sibima' => $d['sertifikat_sibima'] ?? null,
+                        'tanggal_lulus' => $this->formatDate($d['tanggal_lulus'] ?? null),
+                    ]
+                );
+            }
 
             // Proyek
             collect($detail['proyek'] ?? [])
@@ -319,36 +320,45 @@ class PermohonanSyncService
                 );
             }
 
-            // Child tables — delete existing records, then re-insert fresh data
-
-            // Pendidikan
-            Pendidikan::where('id_izin', $id_izin)->delete();
-            collect($detail['pendidikan'] ?? [])
-                ->filter(fn ($d) => is_array($d))
-                ->each(fn ($d) =>
-                    Pendidikan::create([
+            // Pendidikan: keep all SIKI records, keyed by their exact SIKI IDs.
+            // Upsert avoids making duplicates every time the full sync runs.
+            foreach (collect($detail['pendidikan'] ?? [])->filter(fn ($d) => is_array($d)) as $d) {
+                Pendidikan::updateOrCreate(
+                    ['id_pendidikan' => (string) $d['id']],
+                    [
                         'id_izin' => $id_izin,
-                        'id_pendidikan' => $d['id'],
                         'updated' => now(),
-                        'created' => $d['created'],
-                        'creator' => $d['creator'],
-                        'data_id' => $d['data_id'],
-                        'nama_sekolah_perguruan_tinggi' => $d['nama_sekolah_perguruan_tinggi'],
-                        'program_studi' => $d['program_studi'],
-                        'no_ijazah' => $d['no_ijazah'],
-                        'tahun_lulus' => $d['tahun_lulus'] ?? Carbon::now()->year,
-                        'jenjang' => $d['jenjang'],
-                        'alamat' => $d['alamat'],
-                        'negara' => "ID",
-                        'propinsi' => $d['propinsi'],
-                        'kabupaten' => $d['kabupaten'],
-                        'scan_ijazah_legalisir' => $d['scan_ijazah_legalisir'],
-                        'scan_surat_keterangan' => $d['scan_surat_keterangan'],
+                        'created' => $d['created'] ?? null,
+                        'creator' => $d['creator'] ?? null,
+                        'data_id' => $d['data_id'] ?? null,
+                        'nama_sekolah_perguruan_tinggi' => $d['nama_sekolah_perguruan_tinggi'] ?? null,
+                        'program_studi' => $d['program_studi'] ?? null,
+                        'no_ijazah' => $d['no_ijazah'] ?? null,
+                        'tahun_lulus' => $d['tahun_lulus'] ?? null,
+                        'jenjang' => $d['jenjang'] ?? null,
+                        'alamat' => $d['alamat'] ?? null,
+                        'negara' => $d['negara'] ?? 'ID',
+                        'propinsi' => $d['propinsi'] ?? null,
+                        'kabupaten' => $d['kabupaten'] ?? null,
+                        'scan_ijazah_legalisir' => $d['scan_ijazah_legalisir'] ?? null,
+                        'scan_surat_keterangan' => $d['scan_surat_keterangan'] ?? null,
                         'sertifikat_pemberian_kompetensi_tambahan' => $d['sertifikat_pemberian_kompetensi_tambahan'] ?? null,
                         'sertifikat_sibima' => $d['sertifikat_sibima'] ?? null,
                         'tanggal_lulus' => $this->formatDate($d['tanggal_lulus'] ?? null),
-                    ])
+                    ]
                 );
+            }
+
+            // Remove local records no longer present in SIKI; retain all current SIKI rows.
+            $sikiPendidikanIds = collect($detail['pendidikan'] ?? [])
+                ->filter(fn ($d) => is_array($d) && isset($d['id']))
+                ->map(fn ($d) => (string) $d['id'])
+                ->all();
+            $stalePendidikan = Pendidikan::where('id_izin', $id_izin);
+            if ($sikiPendidikanIds) {
+                $stalePendidikan->whereNotIn('id_pendidikan', $sikiPendidikanIds);
+            }
+            $stalePendidikan->delete();
 
             // Proyek
             Proyek::where('id_izin', $id_izin)->delete();
