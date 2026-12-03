@@ -36,6 +36,25 @@ use Ramsey\Uuid\Uuid;
 
 class KanAsesmenController extends Controller
 {
+    /**
+     * Soal lama (is_arsip=1) hanya ditampilkan untuk asesi/praktisi yang
+     * jawabannya masih menempel pada soal lama.
+     *
+     * Sejak 3 Des 2026 tiap dokumen FR.IA.04.B / FR.IA.06 diisi 50 soal baru
+     * yang MENGGANTIKAN 20 soal lama. 20 soal lama tidak dihapus (3.640 baris
+     * jawaban lama masih menunjuk ke sana) tapi diarsipkan: form baru hanya
+     * melihat 50 soal aktif, sedangkan asesi lama tetap melihat 20 soalnya.
+     */
+    private function pakaiSoalArsip(string $tabelJawaban, string $kolomKunci, $nilaiKunci, int $dokumenId): bool
+    {
+        return DB::table($tabelJawaban . ' as a')
+            ->join('kan_soals as s', 's.id', '=', 'a.soal_id')
+            ->where('a.dokumen_id', $dokumenId)
+            ->where('a.' . $kolomKunci, $nilaiKunci)
+            ->where('s.is_arsip', 1)
+            ->exists();
+    }
+
     // ──────────────────────────────────────────────
     //  REQUEST-SCOPED CACHE
     //  - image base64 by URL (avoid re-fetch same barcode logo HTTP)
@@ -190,6 +209,7 @@ class KanAsesmenController extends Controller
                     ->where('kan_ia4b_answers.dokumen_id', $dokumen->id);
             })
             ->with(['unit:id,kode', 'kuk:id,kode'])
+            ->where('kan_soals.is_arsip', $this->pakaiSoalArsip('kan_ia4b_answers', 'id_izin', $id, $dokumen->id) ? 1 : 0)
             ->where('kan_soals.id_dokumen', $dokumen->id)
             ->whereIn('kan_soals.tipe', [3, 8])
             ->orderBy('kan_soals.no', 'asc')
@@ -342,6 +362,7 @@ class KanAsesmenController extends Controller
                     ->where('kan_ia6_answers.dokumen_id', $dokumen->id);
             })
             ->with(['unit:id,kode', 'kuk:id,kode,nama'])
+            ->where('kan_soals.is_arsip', $this->pakaiSoalArsip('kan_ia6_answers', 'id_izin', $id, $dokumen->id) ? 1 : 0)
             ->where('kan_soals.id_dokumen', $dokumen->id)
             ->where('kan_soals.tipe', 8)
             ->orderBy('kan_soals.no', 'asc')
@@ -1107,6 +1128,7 @@ class KanAsesmenController extends Controller
                     ->where('kan_ia4b_answers.dokumen_id', $dokumen->id);
             })
             ->with(['unit:id,kode', 'kuk:id,kode'])
+            ->where('kan_soals.is_arsip', $this->pakaiSoalArsip('kan_ia4b_answers', 'kan_praktisi_jabatan_id', $praktisiJabatanId, $dokumen->id) ? 1 : 0)
             ->where('kan_soals.id_dokumen', $dokumen->id)
             ->whereIn('kan_soals.tipe', [3, 8])
             ->orderBy('kan_soals.no', 'asc')
@@ -1259,6 +1281,7 @@ class KanAsesmenController extends Controller
                     ->where('kan_ia6_answers.dokumen_id', $dokumen->id);
             })
             ->with(['unit:id,kode', 'kuk:id,kode,nama'])
+            ->where('kan_soals.is_arsip', $this->pakaiSoalArsip('kan_ia6_answers', 'kan_praktisi_jabatan_id', $praktisiJabatanId, $dokumen->id) ? 1 : 0)
             ->where('kan_soals.id_dokumen', $dokumen->id)
             ->where('kan_soals.tipe', 8)
             ->orderBy('kan_soals.no', 'asc')
